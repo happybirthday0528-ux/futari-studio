@@ -1,0 +1,66 @@
+"""キー監視。指定したキーを「押した」「離した」を知らせる。"""
+import logging
+import queue
+import threading
+
+from pynput import keyboard
+
+log = logging.getLogger(__name__)
+
+
+def parse_key(name):
+    """'ctrl_r' / 'alt_r' / 'f13' などの名前を pynput のキーに直す。"""
+    name = str(name).strip().lower()
+    if hasattr(keyboard.Key, name):
+        return getattr(keyboard.Key, name)
+    if len(name) == 1:
+        return keyboard.KeyCode.from_char(name)
+    raise ValueError(f"録音キー「{name}」は使えません（例: ctrl_r / alt_r / f13）")
+
+
+class HoldHotkey:
+    """キーを押した時に on_press、離した時に on_release を呼ぶ。
+
+    キーを押しっぱなしにすると OS が「押した」を何度も送ってくるので、
+    最初の1回だけを拾う。
+    呼び出しは専用のスレッドで順番に行う（キー監視そのものを待たせると、
+    Windows がキー監視を止めてしまうことがあるため）。
+    """
+
+    def __init__(self, key_name, on_press, on_release):
+        self.key = parse_key(key_name)
+        self._on_press = on_press
+        self._on_release = on_release
+        self._held = False
+        self._events = queue.Queue()
+        self._listener = None
+
+    def _handle_press(self, key):
+        if key == self.key and not self._held:
+            self._held = True
+            self._events.put(self._on_press)
+
+    def _handle_release(self, key):
+        if key == self.key and self._held:
+            self._held = False
+            self._events.put(self._on_release)
+
+    def _dispatch(self):
+        while True:
+            func = self._events.get()
+            try:
+                func()
+            except Exception:
+                log.exception("キー操作の処理でエラーが起きました")
+
+    def start(self):
+        threading.Thread(target=self._dispatch, daemon=True).start()
+        self._listener = keyboard.Listener(
+            on_press=self._handle_press, on_release=self._handle_release
+        )
+        self._listener.daemon = True
+        self._listener.start()
+
+    def stop(self):
+        if self._listener is not None:
+            self._listener.stop()

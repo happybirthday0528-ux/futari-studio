@@ -1,0 +1,5 @@
+# フェーズ1で使うもの（フェーズが進んだら追加します）
+numpy
+sounddevice
+pynput
+faster-whisper

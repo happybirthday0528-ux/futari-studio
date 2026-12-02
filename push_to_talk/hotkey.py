@@ -29,6 +29,11 @@ class HoldHotkey:
 
     def __init__(self, key_name, on_press, on_release, on_cancel=None):
         self.key = parse_key(key_name)
+        # 左右の区別がない「Ctrl」として届くことがあるので、同じ仲間のキーは別のキー扱いしない
+        family = str(key_name).strip().lower().split("_")[0]
+        self._family = {self.key}
+        if family in ("ctrl", "alt", "shift", "cmd") and hasattr(keyboard.Key, family):
+            self._family.add(getattr(keyboard.Key, family))
         self._on_press = on_press
         self._on_release = on_release
         self._on_cancel = on_cancel
@@ -43,10 +48,13 @@ class HoldHotkey:
                 self._held = True
                 self._cancelled = False
                 self._events.put(self._on_press)
+        elif key in self._family:
+            return
         elif self._held and not self._cancelled and self._on_cancel is not None:
             # 録音キーを押したまま別のキーを押した ＝ Ctrl+C などのショートカット。
             # 音声入力ではないので、録音を取り消す。
             self._cancelled = True
+            log.info("録音キーと一緒に押されたキー: %s", key)
             self._events.put(self._on_cancel)
 
     def _handle_release(self, key):

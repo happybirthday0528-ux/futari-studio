@@ -42,6 +42,9 @@ def main():
         format="%(asctime)s %(levelname)s %(message)s",
         datefmt="%H:%M:%S",
     )
+    # モデルのダウンロード時に出る通信の記録は、画面が埋まるので出さない
+    for name in ("httpx", "httpx2", "httpcore", "httpcore2", "huggingface_hub"):
+        logging.getLogger(name).setLevel(logging.ERROR)
 
     device = find_input_device(INPUT_DEVICE)
     log.info("マイク: %s", device_label(device))

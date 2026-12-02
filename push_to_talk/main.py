@@ -1,10 +1,11 @@
-"""プッシュ・トゥ・トーク音声入力（フェーズ4：常駐化）
+"""プッシュ・トゥ・トーク音声入力
 
 録音キー（初期値：左Ctrl）を押している間だけ録音し、離したら文字起こしして、
 いまカーソルがある入力欄に貼り付ける（Enter は押さない）。
 タスクトレイにアイコンを出して常駐する。
 
 起動:  python main.py        終了:  トレイのアイコンを右クリック →「終了」（または Ctrl + C）
+使い方は README.md を見てください。
 """
 import logging
 import os
@@ -21,6 +22,7 @@ from hotkey import HoldHotkey
 from paster import Paster
 from postprocess import Dictionary, postprocess
 from recorder import SAMPLE_RATE, Recorder, device_label, find_input_device
+from single_instance import already_running
 from transcriber import ApiTranscriber, LocalTranscriber
 import sound
 
@@ -281,7 +283,18 @@ class App:
 
 
 def main():
-    setup_logging(LOGS_DIR)
+    # 黒い画面なし（pythonw）で起動した時は、文字の出力先が無い。
+    # 出力しようとした部品が止まらないように、捨てる先を用意しておく。
+    console = sys.stderr is not None
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
+    setup_logging(LOGS_DIR, console=console)
+    if already_running():
+        log.warning("すでに起動しているので、こちらは終了します")
+        return
     log.info("==== 起動します ====")
     try:
         App().run()

@@ -1,9 +1,11 @@
-"""文字起こし。いまはローカル（faster-whisper）のみ。"""
+"""文字起こし。ローカル（faster-whisper）と API（OpenAI）を切り替えられる。"""
 import glob
+import io
 import logging
 import os
 import site
 import sys
+import wave
 
 import numpy as np
 
@@ -107,3 +109,42 @@ class LocalTranscriber:
             self._model = None
             self._load("cpu")
             return self._run(audio)
+
+
+class ApiTranscriber:
+    """OpenAI の音声認識 API で文字起こしする。APIキーは環境変数から読む。"""
+
+    def __init__(self, model="whisper-1", language="ja", initial_prompt=None,
+                 key_env="OPENAI_API_KEY", samplerate=16000):
+        self.model = model
+        self.language = language
+        self.initial_prompt = initial_prompt
+        self.key_env = key_env
+        self.samplerate = samplerate
+        self._client = None
+
+    def _wav_bytes(self, audio):
+        pcm = (np.clip(audio, -1.0, 1.0) * 32767).astype("<i2")
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(self.samplerate)
+            w.writeframes(pcm.tobytes())
+        return buf.getvalue()
+
+    def transcribe(self, audio):
+        if self._client is None:
+            key = os.environ.get(self.key_env)
+            if not key:
+                raise RuntimeError(f"環境変数 {self.key_env} に APIキーが入っていません")
+            from openai import OpenAI
+
+            self._client = OpenAI(api_key=key, timeout=30.0, max_retries=1)
+        options = {"model": self.model, "file": ("audio.wav", self._wav_bytes(audio), "audio/wav")}
+        if self.language:
+            options["language"] = self.language
+        if self.initial_prompt:
+            options["prompt"] = self.initial_prompt
+        result = self._client.audio.transcriptions.create(**options)
+        return (getattr(result, "text", "") or "").strip()

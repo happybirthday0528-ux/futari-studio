@@ -1,6 +1,7 @@
 """キー監視。指定したキーを「押した」「離した」を知らせる。"""
 import logging
 import queue
+import sys
 import threading
 
 from pynput import keyboard
@@ -81,10 +82,19 @@ class HoldHotkey:
     def end_inject(self):
         self._injecting = False
 
+    @staticmethod
+    def _win32_filter(msg, data):
+        # Windows：プログラムが送ったキー（このアプリの Ctrl+V など）は見ない。
+        # 人がキーボードで押したキーだけを相手にする。
+        return not (data.flags & 0x10)
+
     def start(self):
         threading.Thread(target=self._dispatch, daemon=True).start()
+        options = {}
+        if sys.platform == "win32":
+            options["win32_event_filter"] = self._win32_filter
         self._listener = keyboard.Listener(
-            on_press=self._handle_press, on_release=self._handle_release
+            on_press=self._handle_press, on_release=self._handle_release, **options
         )
         self._listener.daemon = True
         self._listener.start()

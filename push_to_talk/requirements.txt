@@ -5,3 +5,6 @@ pynput
 faster-whisper
 pyperclip
 pyyaml
+pystray
+pillow
+openai

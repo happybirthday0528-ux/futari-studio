@@ -17,6 +17,7 @@ DEFAULTS = {
     "local_model": "small",
     "api_model": "whisper-1",
     "openai_api_key_env": "OPENAI_API_KEY",
+    "api_fallback_local": True,
     "language": "ja",
     "min_duration_sec": 0.4,
     "silence_threshold": 0.01,

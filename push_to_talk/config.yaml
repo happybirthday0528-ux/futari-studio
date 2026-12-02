@@ -3,15 +3,16 @@
 
 hotkey: ctrl_l              # 録音キー（ctrl_l / ctrl_r / alt_r / f13 など）
 input_device: null          # null=既定のマイク。デバイス名の一部でも指定可（例: K66）
-engine: local               # local / api（api はフェーズ4で対応）
+engine: local               # local=パソコンの中で変換 / api=OpenAIのAPIで変換
 local_model: small          # tiny / base / small / medium / large-v3
 api_model: whisper-1
 openai_api_key_env: OPENAI_API_KEY   # APIキーは環境変数から読む（ファイルに直書きしない）
+api_fallback_local: true    # api で通信エラーの時、local でやり直す
 language: ja
 min_duration_sec: 0.4       # これより短い録音は無視する
 silence_threshold: 0.01     # 音の大きさがこれより小さければ無音として無視する
 auto_enter: false           # trueで貼り付け後にEnterを押す
-beep: true                  # 開始音・終了音（フェーズ4で対応）
+beep: true                  # 開始音・終了音
 restore_clipboard: true     # 貼り付けたあと、元のクリップボードに戻す
 remove_fillers: true        # 「えー」「あのー」などを消す
 dictionary_file: dictionary.yaml

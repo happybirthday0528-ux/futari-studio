@@ -39,6 +39,7 @@ class HoldHotkey:
         self._on_cancel = on_cancel
         self._held = False
         self._cancelled = False
+        self._injecting = False  # このアプリ自身がキーを送っている間は True
         self._events = queue.Queue()
         self._listener = None
 
@@ -48,7 +49,7 @@ class HoldHotkey:
                 self._held = True
                 self._cancelled = False
                 self._events.put(self._on_press)
-        elif key in self._family:
+        elif key in self._family or self._injecting:
             return
         elif self._held and not self._cancelled and self._on_cancel is not None:
             # 録音キーを押したまま別のキーを押した ＝ Ctrl+C などのショートカット。
@@ -72,6 +73,13 @@ class HoldHotkey:
                 func()
             except Exception:
                 log.exception("キー操作の処理でエラーが起きました")
+
+    def begin_inject(self):
+        """このアプリがキー（Ctrl+V など）を送る前に呼ぶ。"""
+        self._injecting = True
+
+    def end_inject(self):
+        self._injecting = False
 
     def start(self):
         threading.Thread(target=self._dispatch, daemon=True).start()

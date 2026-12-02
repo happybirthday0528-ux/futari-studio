@@ -1,0 +1,3 @@
+# GPU（NVIDIA）で文字起こしを速くしたい時だけ入れる部品
+nvidia-cublas-cu12
+nvidia-cudnn-cu12

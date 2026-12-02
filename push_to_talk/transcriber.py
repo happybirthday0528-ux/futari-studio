@@ -1,7 +1,34 @@
-"""文字起こし。フェーズ1はローカル（faster-whisper）のみ。"""
+"""文字起こし。いまはローカル（faster-whisper）のみ。"""
+import glob
 import logging
+import os
+import site
+import sys
+
+import numpy as np
 
 log = logging.getLogger(__name__)
+
+GPU_HELP = "GPU を使うには「py -m pip install -r requirements-gpu.txt」を実行してください"
+
+
+def _add_nvidia_dll_dirs():
+    """Windows で、pip で入れた GPU 用の部品（DLL）を見つけられるようにする。"""
+    if sys.platform != "win32":
+        return
+    bases = []
+    try:
+        bases += site.getsitepackages()
+        bases.append(site.getusersitepackages())
+    except Exception:
+        pass
+    for base in bases:
+        for d in glob.glob(os.path.join(base, "nvidia", "*", "bin")):
+            try:
+                os.add_dll_directory(d)
+            except Exception:
+                pass
+            os.environ["PATH"] = d + os.pathsep + os.environ.get("PATH", "")
 
 
 class LocalTranscriber:
@@ -26,11 +53,19 @@ class LocalTranscriber:
             self.model_name, device=device, compute_type=compute_type
         )
         self.device = device
+        # 一度ためしに動かす（GPU の部品が足りないと、ここで初めて分かる。
+        # 1回目の変換を速くする準備運動にもなる）
+        segments, _info = self._model.transcribe(
+            np.zeros(8000, dtype=np.float32), language=self.language, vad_filter=False
+        )
+        for _ in segments:
+            pass
 
     def load(self):
         """モデルを読み込む。初回だけモデルのダウンロードで数分かかる。"""
         if self._model is not None:
             return
+        _add_nvidia_dll_dirs()
         device = "cpu"
         try:
             import ctranslate2
@@ -41,10 +76,12 @@ class LocalTranscriber:
             pass
         try:
             self._load(device)
-        except Exception:
+        except Exception as e:
             if device == "cpu":
                 raise
-            log.warning("GPU で読み込めなかったので CPU で動かします", exc_info=True)
+            log.warning("GPU で動かせなかったので CPU で動かします（%s）", e)
+            log.warning(GPU_HELP)
+            self._model = None
             self._load("cpu")
 
     def _run(self, audio):
@@ -63,11 +100,10 @@ class LocalTranscriber:
         self.load()
         try:
             return self._run(audio)
-        except Exception:
+        except Exception as e:
             if self.device != "cuda":
                 raise
-            # GPU の部品が足りないと、変換の時に初めてエラーになることがある
-            log.warning("GPU で変換できなかったので CPU に切り替えます", exc_info=True)
+            log.warning("GPU で変換できなかったので CPU に切り替えます（%s）", e)
             self._model = None
             self._load("cpu")
             return self._run(audio)

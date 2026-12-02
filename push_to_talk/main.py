@@ -1,6 +1,6 @@
 """プッシュ・トゥ・トーク音声入力（フェーズ1：最小構成）
 
-右Ctrl を押している間だけ録音し、離したら文字起こしして、
+左Ctrl を押している間だけ録音し、離したら文字起こしして、
 結果をこの画面（コンソール）に表示する。
 
 起動:  python main.py        終了:  Ctrl + C
@@ -18,7 +18,7 @@ from recorder import SAMPLE_RATE, Recorder, device_label, find_input_device
 from transcriber import LocalTranscriber
 
 # ---- 設定（フェーズ3で config.yaml に移します） ----
-HOTKEY = "ctrl_r"          # 録音キー
+HOTKEY = "ctrl_l"          # 録音キー（左Ctrl）
 INPUT_DEVICE = None        # None=既定のマイク。デバイス名の一部でも指定可
 LOCAL_MODEL = "small"      # tiny / base / small / medium / large-v3
 LANGUAGE = "ja"
@@ -90,7 +90,11 @@ def main():
 
     threading.Thread(target=worker, daemon=True).start()
 
-    hotkey = HoldHotkey(HOTKEY, on_press, on_release)
+    def on_cancel():
+        recorder.stop()
+        log.info("ほかのキーが押されたので、録音を取り消しました（ショートカット操作）")
+
+    hotkey = HoldHotkey(HOTKEY, on_press, on_release, on_cancel)
     hotkey.start()
     log.info("準備できました。録音キー（%s）を押している間だけ録音します。", HOTKEY)
     log.info("終了するときは Ctrl + C を押してください。")

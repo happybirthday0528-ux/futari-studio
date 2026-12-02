@@ -27,23 +27,35 @@ class HoldHotkey:
     Windows がキー監視を止めてしまうことがあるため）。
     """
 
-    def __init__(self, key_name, on_press, on_release):
+    def __init__(self, key_name, on_press, on_release, on_cancel=None):
         self.key = parse_key(key_name)
         self._on_press = on_press
         self._on_release = on_release
+        self._on_cancel = on_cancel
         self._held = False
+        self._cancelled = False
         self._events = queue.Queue()
         self._listener = None
 
     def _handle_press(self, key):
-        if key == self.key and not self._held:
-            self._held = True
-            self._events.put(self._on_press)
+        if key == self.key:
+            if not self._held:
+                self._held = True
+                self._cancelled = False
+                self._events.put(self._on_press)
+        elif self._held and not self._cancelled and self._on_cancel is not None:
+            # 録音キーを押したまま別のキーを押した ＝ Ctrl+C などのショートカット。
+            # 音声入力ではないので、録音を取り消す。
+            self._cancelled = True
+            self._events.put(self._on_cancel)
 
     def _handle_release(self, key):
         if key == self.key and self._held:
             self._held = False
-            self._events.put(self._on_release)
+            if self._cancelled:
+                self._cancelled = False
+            else:
+                self._events.put(self._on_release)
 
     def _dispatch(self):
         while True:

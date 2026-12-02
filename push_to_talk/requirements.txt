@@ -4,3 +4,4 @@ sounddevice
 pynput
 faster-whisper
 pyperclip
+pyyaml

@@ -35,6 +35,8 @@ class HoldHotkey:
         self._family = {self.key}
         if family in ("ctrl", "alt", "shift", "cmd") and hasattr(keyboard.Key, family):
             self._family.add(getattr(keyboard.Key, family))
+        # Windows で Alt を録音キーにする時の対策が必要か
+        self._mask_alt = family == "alt" and sys.platform == "win32"
         self._on_press = on_press
         self._on_release = on_release
         self._on_cancel = on_cancel
@@ -49,11 +51,13 @@ class HoldHotkey:
             if not self._held:
                 self._held = True
                 self._cancelled = False
+                if self._mask_alt:
+                    self._events.put(self._send_alt_mask)
                 self._events.put(self._on_press)
         elif key in self._family or self._injecting:
             return
         elif self._held and not self._cancelled and self._on_cancel is not None:
-            # 録音キーを押したまま別のキーを押した ＝ Ctrl+C などのショートカット。
+            # 録音キーを押したまま別のキーを押した ＝ Alt+Tab などのショートカット。
             # 音声入力ではないので、録音を取り消す。
             self._cancelled = True
             log.info("録音キーと一緒に押されたキー: %s", key)
@@ -66,6 +70,17 @@ class HoldHotkey:
                 self._cancelled = False
             else:
                 self._events.put(self._on_release)
+
+    def _send_alt_mask(self):
+        """Alt だけを押して離すと、Windows はメニューバーを選んだ状態にしてしまう。
+
+        Alt を押している間に「何の働きもないキー」を1回送っておくと、
+        Windows は「Alt だけを押した」とは見なさなくなる。
+        """
+        mask = keyboard.KeyCode.from_vk(0xE8)  # どのアプリも使っていない番号のキー
+        kb = keyboard.Controller()
+        kb.press(mask)
+        kb.release(mask)
 
     def _dispatch(self):
         while True:

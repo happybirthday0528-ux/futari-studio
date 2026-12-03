@@ -1,7 +1,7 @@
 # プッシュ・トゥ・トーク音声入力の設定
 # 書き換えたら、アプリを起動し直すと反映されます。
 
-hotkey: ctrl_l              # 録音キー（ctrl_l / ctrl_r / alt_r / f13 など）
+hotkey: alt_l               # 録音キー（alt_l=左Alt / alt_r / ctrl_l / ctrl_r / f13 など）
 input_device: null          # null=既定のマイク。デバイス名の一部でも指定可（例: K66）
 engine: local               # local=パソコンの中で変換 / api=OpenAIのAPIで変換
 local_model: small          # tiny / base / small / medium / large-v3

@@ -11,7 +11,7 @@ CONFIG_PATH = os.path.join(BASE_DIR, "config.yaml")
 
 # config.yaml に書かれていない項目は、この値を使う
 DEFAULTS = {
-    "hotkey": "ctrl_l",
+    "hotkey": "alt_l",
     "input_device": None,
     "engine": "local",
     "local_model": "small",

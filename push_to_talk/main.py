@@ -1,6 +1,6 @@
 """プッシュ・トゥ・トーク音声入力
 
-録音キー（初期値：左Ctrl）を押している間だけ録音し、離したら文字起こしして、
+録音キー（初期値：左Alt）を押している間だけ録音し、離したら文字起こしして、
 いまカーソルがある入力欄に貼り付ける（Enter は押さない）。
 タスクトレイにアイコンを出して常駐する。
 
@@ -29,7 +29,7 @@ import sound
 log = logging.getLogger("push_to_talk")
 
 LOGS_DIR = os.path.join(BASE_DIR, "logs")
-BEEP_DELAY_SEC = 0.2  # 開始音を鳴らすまでの間（Ctrl+C などの一瞬の操作では鳴らさないため）
+BEEP_DELAY_SEC = 0.2  # 開始音を鳴らすまでの間（Alt+Tab などの一瞬の操作では鳴らさないため）
 
 
 class App:
@@ -229,6 +229,12 @@ class App:
                     log.info("結果（%.1f秒）: %s", took, text)
                     if text != raw:
                         log.info("  （整える前: %s）", raw)
+                    # 次の録音でキーを押している最中は、離すまで貼り付けを待つ
+                    # （録音キーを押したままだと、Ctrl+V が別のショートカットになるため）
+                    waited = 0.0
+                    while self.recording and waited < 60:
+                        time.sleep(0.05)
+                        waited += 0.05
                     self.paster.paste(text)
                 else:
                     log.info("声が聞き取れませんでした（%.1f秒）", took)
